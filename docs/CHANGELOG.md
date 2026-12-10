@@ -3,6 +3,27 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.22 — 2026-12-10 — diagnostics for the feed stopping early
+
+**Added**, aimed at the three live hypotheses:
+
+- **Posts counted that were never really read.** R7 collapses suggested cards
+  to 1px, and a 1px box clears a 25% visibility threshold trivially, so a
+  collapsed card may register the moment it is observed. Each suspicious count
+  — collapsed, under 120px tall, or outside the viewport — is logged with its
+  height and position. Capped at six per visit.
+- **What the page looked like when the cap fired**: cards in the DOM, how many
+  were collapsed, and the document height, alongside the existing position.
+- **Whether it is our cap at all.** Reaching the bottom of the document while
+  *uncapped* means Instagram stopped loading and the cap is not involved —
+  which would move this investigation somewhere else entirely. Logged once per
+  visit.
+
+**Fixed**
+- The first version of the suspicious-count logging returned early for normal
+  posts, skipping the cap check below it. Caught immediately by the existing
+  tests, which is what they are for.
+
 ## v1.21 — 2026-12-10 — a fresh visit to the feed is a fresh tranche
 
 **Fixed**
@@ -456,6 +477,27 @@ commented with what each one changes.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.22 — 2026-12-10 — diagnostics for the feed stopping early
+
+**Added**, aimed at the three live hypotheses:
+
+- **Posts counted that were never really read.** R7 collapses suggested cards
+  to 1px, and a 1px box clears a 25% visibility threshold trivially, so a
+  collapsed card may register the moment it is observed. Each suspicious count
+  — collapsed, under 120px tall, or outside the viewport — is logged with its
+  height and position. Capped at six per visit.
+- **What the page looked like when the cap fired**: cards in the DOM, how many
+  were collapsed, and the document height, alongside the existing position.
+- **Whether it is our cap at all.** Reaching the bottom of the document while
+  *uncapped* means Instagram stopped loading and the cap is not involved —
+  which would move this investigation somewhere else entirely. Logged once per
+  visit.
+
+**Fixed**
+- The first version of the suspicious-count logging returned early for normal
+  posts, skipping the cap check below it. Caught immediately by the existing
+  tests, which is what they are for.
 
 ## v1.21 — 2026-12-10 — a fresh visit to the feed is a fresh tranche
 

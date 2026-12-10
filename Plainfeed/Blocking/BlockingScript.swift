@@ -630,16 +630,45 @@ enum BlockingScript {
         return null;
       }
 
+      var oddCounts = 0;
+
       function notePostSeen(article) {
         var id = postId(article);
         if (!id || seenPosts[id]) return;
         seenPosts[id] = 1;
         seenCount++;
+
+        // Leading hypothesis for the feed stopping early: posts are counted
+        // that were never really read. R7 collapses suggested cards to 1px,
+        // and a 1px box clears a 25% visibility threshold trivially, so a
+        // collapsed card may register the moment it is observed. Log the
+        // suspicious ones — short, collapsed, or outside the viewport — and
+        // cap the logging so it cannot flood.
+        // NOTE: no early return in here — the cap check below must still run.
+        try {
+          if (oddCounts < 6) {
+            var r = article.getBoundingClientRect();
+            var collapsed = article.hasAttribute('data-plainfeed-collapsed');
+            var offscreen = r.bottom <= 0 || r.top >= window.innerHeight;
+            if (collapsed || r.height < 120 || offscreen) {
+              oddCounts++;
+              send({ events: [{ source: 'R8', message:
+                'counted #' + seenCount + ' suspiciously: h=' + Math.round(r.height) +
+                ' top=' + Math.round(r.top) +
+                (collapsed ? ' COLLAPSED' : '') + (offscreen ? ' OFFSCREEN' : '') }] });
+            }
+          }
+        } catch (e) {}
         if (seenCount > POST_LIMIT && postCapAt === null) {
           postCapAt = window.scrollY;
+          var arts = document.querySelectorAll('article');
+          var collapsedNow = document.querySelectorAll(
+            'article[data-plainfeed-collapsed]').length;
           send({ events: [{ source: 'R8', message:
             'post limit reached: ' + POST_LIMIT + ' seen, holding at ' +
-            Math.round(postCapAt) + 'px' }] });
+            Math.round(postCapAt) + 'px — ' + arts.length + ' cards in DOM, ' +
+            collapsedNow + ' collapsed, doc=' +
+            document.documentElement.scrollHeight + 'px' }] });
         }
       }
 
@@ -676,6 +705,8 @@ enum BlockingScript {
         capped = false;
         easing = false;
         if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+        oddCounts = 0;
+        reportedStall = false;
         observed = (typeof WeakSet === 'function') ? new WeakSet() : null;
         if (io) { try { io.disconnect(); } catch (e) {} io = null; }
         var el = document.getElementById('plainfeed-void');
@@ -805,7 +836,31 @@ enum BlockingScript {
         } catch (e) {}
       }
 
-      window.addEventListener('scroll', capScroll, { passive: true });
+      // Is the feed stopping because WE stopped it, or because Instagram
+      // stopped loading? Reaching the bottom of the document while uncapped
+      // means the cap is not involved at all, which would send this
+      // investigation somewhere completely different. Logged once per visit.
+      var reportedStall = false;
+
+      function checkStall() {
+        if (reportedStall || capped || !onFeed()) return;
+        try {
+          var doc = document.documentElement;
+          var atBottom = window.scrollY + window.innerHeight >= doc.scrollHeight - 120;
+          if (!atBottom || window.scrollY < 400) return;
+          reportedStall = true;
+          send({ events: [{ source: 'R8', message:
+            'reached the bottom WITHOUT capping — ' + seenCount + ' posts seen, ' +
+            document.querySelectorAll('article').length + ' cards, scrollY=' +
+            Math.round(window.scrollY) + ' doc=' + doc.scrollHeight +
+            ' — Instagram stopped loading, not us' }] });
+        } catch (e) {}
+      }
+
+      window.addEventListener('scroll', function () {
+        capScroll();
+        checkStall();
+      }, { passive: true });
 
       // --- marks are set to match, never cleared then recomputed --------
       // Instagram recycles ~9 <article> elements, so a mark follows the
