@@ -1,0 +1,61 @@
+name: TestFlight
+
+# Pushing to main builds and uploads to TestFlight — but only if the rules
+# still behave. The tests gate the deploy deliberately: they have caught two
+# real bugs that reached the phone, and a broken rule rots the feed silently.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:        # run by hand from the Actions tab
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false  # never interrupt an upload mid-flight
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      - name: Route rules
+        run: ./scripts/test-routes.sh
+
+      - name: Injected script parses
+        run: ./scripts/check-js.sh
+
+      - name: Injected rule behaviour
+        run: ./scripts/test-dom.sh
+
+  deploy:
+    needs: test
+    runs-on: macos-15
+    # Skip with [skip deploy] in the commit message, for docs-only changes.
+    if: "!contains(github.event.head_commit.message, '[skip deploy]')"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -z "$ASC_KEY_P8" ]; then
+            echo "::error::ASC_KEY_P8 is not set — see README, 'Automatic deployment'."
+            exit 1
+          fi
+          mkdir -p ~/private_keys
+          printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey.p8
+
+      - name: Archive and upload
+        env:
+          TEAM_ID: ${{ vars.TEAM_ID || 'T3TPJL55B5' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          ASC_KEY_PATH=~/private_keys/AuthKey.p8 ./scripts/testflight.sh
+
+      - name: Shred the key
+        if: always()
+        run: rm -f ~/private_keys/AuthKey.p8

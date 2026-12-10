@@ -25,6 +25,16 @@ BUILD_NO="${BUILD_NO:-$(date +%Y%m%d%H%M)}"
 # Xcode once before the first archive will succeed. Overriding
 # CODE_SIGN_IDENTITY to work around this does NOT work — it conflicts with
 # automatic signing and the build refuses outright.
+# App Store Connect API key, when present. Needed for BOTH steps on a machine
+# with no signed-in Xcode account (CI): without it the archive cannot create a
+# provisioning profile and fails before the upload is even attempted.
+AUTH=()
+if [[ -n "${ASC_KEY_ID:-}" ]]; then
+  AUTH=(-authenticationKeyID "$ASC_KEY_ID"
+        -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+        -authenticationKeyPath "$ASC_KEY_PATH")
+fi
+
 echo "==> archiving (build $BUILD_NO)"
 rm -rf "$ARCHIVE"
 xcodebuild -project Plainfeed.xcodeproj -scheme Plainfeed \
@@ -33,16 +43,10 @@ xcodebuild -project Plainfeed.xcodeproj -scheme Plainfeed \
   DEVELOPMENT_TEAM="$TEAM_ID" \
   CURRENT_PROJECT_VERSION="$BUILD_NO" \
   -allowProvisioningUpdates \
+  "${AUTH[@]}" \
   archive
 
 echo "==> uploading to App Store Connect"
-AUTH=()
-if [[ -n "${ASC_KEY_ID:-}" ]]; then
-  AUTH=(-authenticationKeyID "$ASC_KEY_ID"
-        -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-        -authenticationKeyPath "$ASC_KEY_PATH")
-fi
-
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE" \
   -exportOptionsPlist ExportOptions.plist \

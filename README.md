@@ -86,6 +86,47 @@ TestFlight → Pruebas internas → `internal` → Compilaciones, and add the bu
 it is not there. Turning on automatic distribution for that group, and
 Automatic Updates in TestFlight on the phone, removes this step for good.
 
+## Automatic deployment
+
+Pushing to `main` builds and uploads to TestFlight via
+[.github/workflows/testflight.yml](.github/workflows/testflight.yml) — **but
+only if the tests pass first**. Route rules, script syntax and rule behaviour
+all gate the deploy, deliberately: those tests have caught two bugs that had
+already reached the phone, and a broken rule degrades the feed silently.
+
+Add `[skip deploy]` to a commit message for docs-only changes.
+
+### One-time setup
+
+It needs an App Store Connect API key, because a CI runner has no signed-in
+Xcode account and cannot otherwise create a provisioning profile.
+
+1. appstoreconnect.apple.com → **Users and Access → Integrations → App Store
+   Connect API** → generate a key with the **App Manager** role.
+2. Download the `.p8`. **You only get one chance** — Apple will not serve it
+   again.
+3. In the GitHub repo → Settings → Secrets and variables → Actions, add three
+   repository secrets:
+
+| Secret | Where it comes from |
+| --- | --- |
+| `ASC_KEY_ID` | shown beside the key, e.g. `2X9R4HXF34` |
+| `ASC_ISSUER_ID` | the UUID at the top of the Integrations page |
+| `ASC_KEY_P8` | the **entire contents** of the `.p8`, including the BEGIN/END lines |
+
+The team ID is not a secret and defaults to `T3TPJL55B5`; override it with a
+repository *variable* named `TEAM_ID` if it ever changes.
+
+### Worth knowing
+
+- **GitHub's macOS runners are much slower than this Mac** — expect 10–15
+  minutes rather than ~3.
+- **Every push to `main` ships**, so a mistake reaches the phone without you
+  choosing. The version banner is the source of truth for what is actually
+  installed; GitHub and your phone can disagree.
+- Local `./scripts/testflight.sh` still works exactly as before. Without the
+  `ASC_*` variables it signs with the Xcode account, as it always has.
+
 ## Running on your iPhone directly
 
 Only needed for Web Inspector or to skip the TestFlight round trip.
