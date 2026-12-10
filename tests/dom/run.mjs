@@ -220,6 +220,41 @@ const state = (el) =>
         !doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
 }
 
+// ------------------------------------ returning to the feed (R8) --------
+{
+  // Instagram is a single-page app: leaving for DMs and coming back is
+  // client-side routing with no reload, so the script is never re-injected.
+  // Without an explicit reset the post count, the cap position and the capped
+  // flag survive into the next visit, and the feed stops after a few posts.
+  const { doc, window, events } = await run('long-feed.html', 'https://www.instagram.com/');
+  const arts = [...doc.querySelectorAll('article')];
+  arts.forEach((a, i) => {
+    const link = doc.createElement('a');
+    link.setAttribute('href', `/p/CODE${i}/`);
+    a.appendChild(link);
+  });
+
+  const r8 = () => events.flatMap((e) => e.assertions ?? [])
+                        .filter((a) => a.rule === 'R8').at(-1)?.detail ?? '';
+
+  window.__io.fire(arts.slice(0, 16));          // blow past the limit
+  doc.body.appendChild(doc.createElement('span'));
+  await new Promise((r) => setTimeout(r, 300));
+  check('returning: posts are counted on the first visit',
+        /1[0-9] of 15 posts seen/.test(r8()), r8());
+
+  window.history.pushState({}, '', '/direct/inbox/');
+  window.dispatchEvent(new window.Event('popstate'));
+  window.history.pushState({}, '', '/');
+  window.dispatchEvent(new window.Event('popstate'));
+
+  doc.body.appendChild(doc.createElement('span'));
+  await new Promise((r) => setTimeout(r, 300));
+  check('returning to the feed starts a fresh tranche',
+        /\b0 of 15 posts seen/.test(r8()),
+        `${r8()} — the previous visit's count carried over`);
+}
+
 // ------------------------------------------- recycled cards (R7/R8) -----
 {
   // Instagram virtualises the feed: it keeps ~9 <article> elements and reuses

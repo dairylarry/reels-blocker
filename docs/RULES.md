@@ -10,6 +10,7 @@ opening to the inbox) are app behaviour, not rules, and live in
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-12-10 | 1.21 | **R8** state resets on returning to the feed |
 | 2026-12-10 | 1.19 | **R8** settle no longer restarts itself (livelock at the limit) |
 | 2026-12-10 | 1.18 | **R8** settle travel cut from 600px to 170px |
 | 2026-12-10 | 1.17 | **R8** eases back at the limit instead of snapping |

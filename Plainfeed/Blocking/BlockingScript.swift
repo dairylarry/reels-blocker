@@ -119,8 +119,9 @@ enum BlockingScript {
 
       function guard() {
         try {
-          if (BLOCKED.test(location.pathname)) { location.replace('/'); }
+          if (BLOCKED.test(location.pathname)) { location.replace('/'); return; }
         } catch (e) {}
+        noteRouteChange();
       }
 
       ['pushState', 'replaceState'].forEach(function (name) {
@@ -657,6 +658,51 @@ enum BlockingScript {
           if (observed) observed.add(arts[j]);
           io.observe(arts[j]);
         }
+      }
+
+      // A fresh visit to the feed is a fresh tranche.
+      //
+      // The script is injected at document start, so a real page load — app
+      // launch, pull-to-refresh — resets all of this. But Instagram is a
+      // single-page app: leaving for DMs and coming back is client-side
+      // routing with no reload and no re-injection, so without this the
+      // counts, the cap position and the capped flag all survived into the
+      // next visit. The second visit then started already at the limit and
+      // stopped after a few posts.
+      function resetFeedState() {
+        seenPosts = Object.create(null);
+        seenCount = 0;
+        postCapAt = null;
+        capped = false;
+        easing = false;
+        if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+        observed = (typeof WeakSet === 'function') ? new WeakSet() : null;
+        if (io) { try { io.disconnect(); } catch (e) {} io = null; }
+        var el = document.getElementById('plainfeed-void');
+        if (el) el.removeAttribute('data-show');
+      }
+
+      var lastPath = null;
+      try { lastPath = location.pathname; } catch (e) {}
+
+      function noteRouteChange() {
+        try {
+          if (location.pathname === lastPath) return;
+          var from = lastPath;
+          var hadSeen = seenCount;
+          var wasCapped = capped;
+          lastPath = location.pathname;
+          resetFeedState();
+          // Logged whenever the feed is entered or left, so a tranche that
+          // carried over — the bug this reset exists for — is visible rather
+          // than inferred. Route changes are rare, so this cannot flood.
+          if (from === '/' || location.pathname === '/') {
+            send({ events: [{ source: 'R8', message:
+              'feed state reset: ' + (from || '?') + ' -> ' + location.pathname +
+              ' (was ' + hadSeen + ' posts seen' +
+              (wasCapped ? ', capped' : '') + ')' }] });
+          }
+        } catch (e) {}
       }
 
       /** Whichever limit is stricter — so this always fails toward less feed. */

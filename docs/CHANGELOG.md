@@ -3,6 +3,31 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.21 — 2026-12-10 — a fresh visit to the feed is a fresh tranche
+
+**Fixed**
+- **Returning to the feed kept the previous visit's state**, so the second
+  visit started already at the limit and stopped after a few posts.
+
+  The script is injected at document start, so a real page load — app launch,
+  pull-to-refresh — resets everything. But Instagram is a single-page app:
+  leaving for DMs and coming back is client-side routing with **no reload and
+  no re-injection**, so `seenCount`, `postCapAt` and the capped flag all
+  survived. The cap stayed pinned wherever the last visit ended.
+
+  Route changes now reset the feed state. The SPA guard already watches
+  `pushState`/`replaceState`/`popstate`, so it was one hook.
+
+**Added**
+- **The reset is logged**, with where it came from and what it discarded —
+  `feed state reset: /direct/inbox/ -> / (was 14 posts seen, capped)`. A
+  tranche carrying over is now visible in the diagnostics rather than
+  inferred. Route changes are rare, so it cannot flood the log.
+
+**Tests**
+- Two behaviours: posts are counted on the first visit, and returning to the
+  feed after a client-side navigation starts from zero.
+
 ## v1.20 — 2026-12-10 — restore the signal for a stuck settle
 
 **Fixed**
@@ -431,6 +456,31 @@ commented with what each one changes.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.21 — 2026-12-10 — a fresh visit to the feed is a fresh tranche
+
+**Fixed**
+- **Returning to the feed kept the previous visit's state**, so the second
+  visit started already at the limit and stopped after a few posts.
+
+  The script is injected at document start, so a real page load — app launch,
+  pull-to-refresh — resets everything. But Instagram is a single-page app:
+  leaving for DMs and coming back is client-side routing with **no reload and
+  no re-injection**, so `seenCount`, `postCapAt` and the capped flag all
+  survived. The cap stayed pinned wherever the last visit ended.
+
+  Route changes now reset the feed state. The SPA guard already watches
+  `pushState`/`replaceState`/`popstate`, so it was one hook.
+
+**Added**
+- **The reset is logged**, with where it came from and what it discarded —
+  `feed state reset: /direct/inbox/ -> / (was 14 posts seen, capped)`. A
+  tranche carrying over is now visible in the diagnostics rather than
+  inferred. Route changes are rare, so it cannot flood the log.
+
+**Tests**
+- Two behaviours: posts are counted on the first visit, and returning to the
+  feed after a client-side navigation starts from zero.
 
 ## v1.20 — 2026-12-10 — restore the signal for a stuck settle
 
