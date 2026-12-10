@@ -47,9 +47,21 @@ async function run(fixture, url, { rects } = {}) {
     };
   }
 
+  // jsdom does not implement IntersectionObserver. This stub records the
+  // observed elements and exposes a way to say "this one came on screen",
+  // which is what the post count depends on.
+  const io = { observed: new Set(), fire: null };
+  window.IntersectionObserver = class {
+    constructor(cb) { io.fire = (els) => cb(els.map((t) => ({ target: t, isIntersecting: true }))); }
+    observe(el) { io.observed.add(el); }
+    unobserve(el) { io.observed.delete(el); }
+    disconnect() { io.observed.clear(); }
+  };
+  window.__io = io;
+
   window.eval(SCRIPT);
   await new Promise((r) => setTimeout(r, 300));   // the 150ms settle, plus slack
-  return { doc: window.document, window, events };
+  return { doc: window.document, window, events, io: window.__io };
 }
 
 let failed = 0;
@@ -115,25 +127,69 @@ const state = (el) =>
 
 // ---------------------------------------------------------------- R8 -----
 {
-  // 20 posts, 740px apart. The cap is 11000px, so post 15 onward is past it.
-  const { doc } = await run('long-feed.html', 'https://www.instagram.com/', {
-    rects(el) {
-      if (el.tagName !== 'ARTICLE') return null;
-      const i = Number(el.id.split('-')[1]);
-      return { top: i * 740, height: 700 };
-    },
-  });
-  const kept = [...doc.querySelectorAll('article')].filter(
-    (a) => !a.hasAttribute('data-plainfeed-hidden'));
-  const removed = 20 - kept.length;
+  // R8 reads window.scrollY and nothing else. Measuring article positions is
+  // what forced un-hiding, which shoved the page back up a few posts on every
+  // pass. These lock it to scroll position only.
+  const { doc, window } = await run('long-feed.html', 'https://www.instagram.com/');
 
-  check('R8 ends the feed at the cap', removed > 0, 'nothing was capped');
-  check('R8 keeps roughly a tranche', kept.length >= 12 && kept.length <= 16,
-        `kept ${kept.length}, expected about 15`);
-  check('R8 keeps the first post', !doc.getElementById('post-0').hasAttribute('data-plainfeed-hidden'));
-  check('R8 appends the void', !!doc.getElementById('plainfeed-void'));
-  check('R8 puts a line in the void',
+  check('R8 marks no feed content',
+        [...doc.querySelectorAll('article')].every((a) => state(a) === 'untouched'),
+        'marking articles is what fought Instagram\'s recycling');
+
+  const scrollTo = [];
+  window.scrollTo = (x, y) => { scrollTo.push(y); Object.defineProperty(window, 'scrollY', { value: y, configurable: true }); };
+
+  // Below the cap: nothing happens.
+  Object.defineProperty(window, 'scrollY', { value: 5000, configurable: true });
+  window.dispatchEvent(new window.Event('scroll'));
+  check('R8 leaves you alone below the cap',
+        scrollTo.length === 0 &&
+        !doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
+
+  // Past it: held at the cap, and the ending appears.
+  Object.defineProperty(window, 'scrollY', { value: 12000, configurable: true });
+  window.dispatchEvent(new window.Event('scroll'));
+  check('R8 holds you at the cap', scrollTo.at(-1) === 11000, `scrolled to ${scrollTo.at(-1)}`);
+  check('R8 shows the ending',
+        doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
+  check('R8 puts a line in the ending',
         /that's all/i.test(doc.getElementById('plainfeed-void')?.textContent ?? ''));
+
+  // Post counting: the cap should move to wherever the 16th post was seen.
+  {
+    const r = await run('long-feed.html', 'https://www.instagram.com/');
+    const arts = [...r.doc.querySelectorAll('article')];
+    check('R8 observes feed posts for counting', r.io.observed.size === arts.length,
+          `observed ${r.io.observed.size} of ${arts.length}`);
+
+    // Give each card a distinct post id, then bring them on screen one by one.
+    arts.forEach((a, i) => {
+      const link = r.doc.createElement('a');
+      link.setAttribute('href', `/p/SHORTCODE${i}/`);
+      a.appendChild(link);
+    });
+    Object.defineProperty(r.window, 'scrollY', { value: 3000, configurable: true });
+    r.io.fire(arts.slice(0, 15));
+    r.window.dispatchEvent(new r.window.Event('scroll'));
+    check('R8 does not cap at 15 posts',
+          !r.doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
+
+    r.io.fire(arts.slice(15, 16));          // the 16th
+    const scrolled = [];
+    r.window.scrollTo = (x, y) => scrolled.push(y);
+    Object.defineProperty(r.window, 'scrollY', { value: 3600, configurable: true });
+    r.window.dispatchEvent(new r.window.Event('scroll'));
+    check('R8 caps once the 16th post is seen', scrolled.at(-1) === 3000,
+          `held at ${scrolled.at(-1)}, expected where the 16th appeared (3000)`);
+    check('R8 shows the ending on the post limit',
+          r.doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
+  }
+
+  // Scrolling back up dismisses it.
+  Object.defineProperty(window, 'scrollY', { value: 4000, configurable: true });
+  window.dispatchEvent(new window.Event('scroll'));
+  check('R8 clears the ending when you scroll back',
+        !doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
 }
 
 // ------------------------------------------- recycled cards (R7/R8) -----

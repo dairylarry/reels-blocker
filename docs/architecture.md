@@ -748,25 +748,25 @@ direction to fail. You do not need exactly fifteen; you need the feed to end.
 
 ### How it ends
 
-Posts past the limit are removed, along with Instagram's trailing spacers and
-loading glimmers, and about a screen and a half of blank space is appended,
-carrying a quiet "That's all." centred in it. You scroll off the end of the
-last post into the blank, meet the line, and the document stops.
+Scrolling is held at the cap and a fixed sheet in the page's own colour covers
+the feed, carrying the same quiet "That's all." It is dismissed on scrolling
+back up.
 
-The text sits **inside** the void rather than floating over the page, so it is
-come across rather than imposed — the earlier overlay covered the last post.
+**Fixed, so it touches no feed element.** Three earlier versions tried to end
+the feed by hiding content past the limit, and each fought Instagram's
+recycling — marks poisoning recycled cards, then clearing marks throwing the
+scroll position around. Covering the feed sidesteps all of it.
 
-**This is deliberate, and it replaced a clamp.** The first version stopped the
-scroll dead and faded in a centred "That's everything." It worked, but the
-blank ending reads better: the feed runs out rather than announcing itself, and
-there is no message to design, translate or maintain.
+**The cap measures scrolling, not content.** `window.scrollY` costs nothing to
+read, belongs to the browser, and cannot be perturbed by our own rules.
+Measuring article positions was unworkable in both directions: positions exist
+only for visible elements, so reading them meant un-hiding first; and the
+measurement moved anyway, since R7 collapses cards from ~740px to 1px and a
+fixed pixel depth then covers a different number of posts.
 
-It also restores — reliably — the behaviour that Instagram's virtualiser
-produced by accident when you outran it. The accident only happened if you
-scrolled fast enough; this always does.
-
-The void sets no background colour, so it inherits the page's own and stays
-correct in dark mode without knowing anything about Instagram's theming.
+The background follows Instagram's own CSS variable where it exists and the
+browser's canvas colour otherwise, so it is correct in dark mode without
+knowing anything about their theming.
 
 ### The cooldown, and what it does not do
 

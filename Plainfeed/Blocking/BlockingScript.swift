@@ -42,23 +42,29 @@ enum BlockingScript {
        severing the loader is exactly the intent. */
     [data-plainfeed-hidden] { display: none !important; }
 
-    /* The feed ends in blank space, with a quiet line centred in it. The text
-       lives INSIDE the void rather than floating over the content, so you come
-       across it by scrolling into the blank instead of having it cover the
-       last post.
+    /* The end of the feed: a sheet in the page's own colour, shown once you
+       reach the cap. Fixed, so it covers the feed without touching a single
+       feed element — which is what made every earlier version fight
+       Instagram's recycling.
 
-       No background is set, so it inherits the page's own and stays correct in
-       dark mode. The colour is a mid grey that reads on either. */
+       Background follows Instagram's own variable where it exists and the
+       browser's canvas otherwise, so it is right in dark mode without knowing
+       anything about their theming. Instagram's bottom bar stays clear. */
     #plainfeed-void {
-      height: 150vh;
-      pointer-events: none;
-      display: flex;
+      position: fixed;
+      left: 0; right: 0; top: 0;
+      bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+      background: var(--ig-primary-background, Canvas);
+      display: none;
       align-items: center;
       justify-content: center;
       font: 500 17px/1.4 -apple-system, system-ui, sans-serif;
       letter-spacing: 0.2px;
       color: #8e8e8e;
+      z-index: 2147483646;
+      pointer-events: none;
     }
+    #plainfeed-void[data-show="1"] { display: flex; }
 
     /* 40% monochrome. A display setting, not a blocking rule — it decides
        nothing, it tints everything equally.
@@ -307,27 +313,20 @@ enum BlockingScript {
         } catch (e) { add('R7', 'feed cards expose a media marker', 'fail', 'threw: ' + e); }
 
         // R8 — anchor: on the home feed.
-        //      claim: scroll position is at or below the cap.
+        //      claim: scrolling is held at or below the cap.
         try {
           if (!onFeed()) {
-            add('R8', 'feed within scroll cap', 'skipped', 'not the home feed');
+            add('R8', 'scrolling held at the cap', 'skipped', 'not the home feed');
           } else {
-            // Scrolling past the limit is expected now — that is the void.
-            // The claim is that no VISIBLE post lives beyond it.
-            var y2 = window.scrollY, beyond = 0, visible = 0;
-            var all = document.querySelectorAll('article');
-            for (var q = 0; q < all.length; q++) {
-              var el = all[q];
-              if (el.hasAttribute('data-plainfeed-hidden')) continue;
-              if (el.hasAttribute('data-plainfeed-collapsed')) continue;
-              visible++;
-              if (el.getBoundingClientRect().top + y2 >= SCROLL_LIMIT) beyond++;
-            }
-            add('R8', 'no posts past the cap', beyond === 0 ? 'pass' : 'fail',
-                visible + ' posts, ' + beyond + ' past ' + SCROLL_LIMIT +
-                (capped ? ' — ended' : ' — filling'));
+            var y3 = Math.round(window.scrollY);
+            add('R8', 'scrolling held at the cap',
+                y3 <= activeLimit() + 400 ? 'pass' : 'fail',
+                seenCount + ' of ' + POST_LIMIT + ' posts seen, scrollY=' + y3 +
+                ' of ' + Math.round(activeLimit()) +
+                (postCapAt === null ? ' (pixel backstop)' : ' (post limit)') +
+                (capped ? ' — capped' : ''));
           }
-        } catch (e) { add('R8', 'feed within scroll cap', 'fail', 'threw: ' + e); }
+        } catch (e) { add('R8', 'scrolling held at the cap', 'fail', 'threw: ' + e); }
 
         return out;
       }
@@ -418,7 +417,10 @@ enum BlockingScript {
                  ' of ' + articles.length + ' feed cards matched — not hiding' }] });
           return;
         }
-        matches.forEach(function (a) { a.setAttribute('data-plainfeed-collapsed', '1'); });
+        for (var k = 0; k < articles.length; k++) {
+          mark(articles[k], 'data-plainfeed-collapsed',
+               matches.indexOf(articles[k]) !== -1);
+        }
         suggestedState = 'hid ' + matches.length + ' of ' + articles.length;
       }
 
@@ -564,90 +566,152 @@ enum BlockingScript {
       }, { passive: true });
 
       // --- R8: the feed is finite --------------------------------------
-      // Capped by SCROLL DEPTH, not by counting cards.
+      // Measured from `window.scrollY` ALONE. Nothing else is read, and no
+      // element is marked.
       //
-      // Instagram virtualises the feed: it keeps a sliding window of ~9
-      // <article> elements in the DOM and recycles them, so counting cards
-      // can never tell you how many posts you have passed — measured at
-      // scrollY=22180 with 9 cards present. Scroll position is a browser
-      // primitive and owes nothing to Instagram's markup, which puts this in
-      // the durable layer alongside the route rules.
+      // Earlier versions measured each article's position to decide what to
+      // hide. That is unworkable here for two reasons. Positions only exist
+      // for visible elements, so measuring meant un-hiding first — and
+      // un-hiding cards above the viewport grew the document by ~740px each
+      // and threw the page back up a few posts, on every pass. And the
+      // measurement itself moves: R7 collapses cards from ~740px to 1px, so
+      // a fixed pixel depth covers a different number of posts depending on
+      // how many suggestions happened to be collapsed above it.
       //
-      // Approximate by design: posts run ~740px, so the limit is "about 15".
-      // Taller posts mean fewer, which is the correct direction to fail.
-      //
-      // Side effect: the cap sits well below the height Instagram reserves but
-      // never renders, so the blank region at ~22000px becomes unreachable.
-      var SCROLL_LIMIT = 11000;
+      // Scroll position is free to read, belongs to the browser rather than
+      // to Instagram's markup, and cannot be perturbed by our own rules. It
+      // measures how far you have scrolled, not what the page contains, and
+      // that is the honest thing to limit.
+      var SCROLL_LIMIT = 11000;   // backstop, in case counting ever stops working
+      var POST_LIMIT = 15;        // what we actually want to limit
       var capped = false;
+
+      // --- counting posts, without measuring anything ------------------
+      // Counting <article> elements cannot work: Instagram recycles ~9 of
+      // them however far you scroll. Counting distinct post IDs does, because
+      // the key is the content rather than the element.
+      //
+      // IntersectionObserver reports what has actually been on screen without
+      // us ever calling getBoundingClientRect — the browser computes it off
+      // the main thread, so none of the forced-layout trouble applies.
+      //
+      // The pixel cap stays as a backstop. Identifying a post needs a link
+      // selector, which is the fragile layer; if Instagram changes it we stop
+      // counting, and a cap that never fires would fail toward MORE feed.
+      // Whichever limit is stricter wins.
+      var ID_IN_HREF = new RegExp('/(?:p|reels|reel)/([A-Za-z0-9_-]{5,})');
+      var seenPosts = Object.create(null);
+      var seenCount = 0;
+      var postCapAt = null;
+      var observed = (typeof WeakSet === 'function') ? new WeakSet() : null;
+      var io = null;
+
+      function postId(article) {
+        try {
+          var links = article.querySelectorAll('a[href]');
+          for (var i = 0; i < links.length; i++) {
+            var m = ID_IN_HREF.exec(links[i].getAttribute('href') || '');
+            if (m) return m[1];
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function notePostSeen(article) {
+        var id = postId(article);
+        if (!id || seenPosts[id]) return;
+        seenPosts[id] = 1;
+        seenCount++;
+        if (seenCount > POST_LIMIT && postCapAt === null) {
+          postCapAt = window.scrollY;
+          send({ events: [{ source: 'R8', message:
+            'post limit reached: ' + POST_LIMIT + ' seen, holding at ' +
+            Math.round(postCapAt) + 'px' }] });
+        }
+      }
+
+      function watchPosts() {
+        if (!onFeed() || typeof IntersectionObserver !== 'function') return;
+        if (!io) {
+          io = new IntersectionObserver(function (entries) {
+            for (var i = 0; i < entries.length; i++) {
+              if (entries[i].isIntersecting) notePostSeen(entries[i].target);
+            }
+          }, { threshold: 0.25 });
+        }
+        var arts = document.querySelectorAll('article');
+        for (var j = 0; j < arts.length; j++) {
+          if (observed && observed.has(arts[j])) continue;
+          if (observed) observed.add(arts[j]);
+          io.observe(arts[j]);
+        }
+      }
+
+      /** Whichever limit is stricter — so this always fails toward less feed. */
+      function activeLimit() {
+        return postCapAt === null ? SCROLL_LIMIT : Math.min(postCapAt, SCROLL_LIMIT);
+      }
 
       function onFeed() {
         try { return location.pathname === '/'; } catch (e) { return false; }
       }
 
-      function addVoid() {
-        if (document.getElementById('plainfeed-void') || !document.body) return;
-        var v = document.createElement('div');
-        v.id = 'plainfeed-void';
-        v.setAttribute('aria-hidden', 'true');
-        v.textContent = "That's all.";
-        document.body.appendChild(v);
+      // The ending: a fixed sheet in the page's own colour with a quiet line
+      // in it. Fixed, so it covers the feed without touching a single feed
+      // element. Instagram's bottom bar is left clear.
+      function ensureVoid() {
+        var el = document.getElementById('plainfeed-void');
+        if (el || !document.body) return el;
+        el = document.createElement('div');
+        el.id = 'plainfeed-void';
+        el.setAttribute('aria-hidden', 'true');
+        el.textContent = "That's all.";
+        document.body.appendChild(el);
+        return el;
       }
 
-      // Hide every post past the limit, then everything trailing it inside the
-      // feed container — Instagram's spacers and loading glimmers, which would
-      // otherwise leave thousands of pixels of reserved height. What remains
-      // is the void we append: about one and a half screens of blank, then the
-      // document simply ends.
-      function capFeed() {
+      function capScroll() {
         if (!onFeed()) return;
-        var arts = document.querySelectorAll('article');
-        if (!arts.length) return;
-
-        var y = window.scrollY, last = null, cut = false;
-        for (var i = 0; i < arts.length; i++) {
-          var a = arts[i];
-          if (a.hasAttribute('data-plainfeed-collapsed')) continue;   // R7
-          if (a.hasAttribute('data-plainfeed-hidden')) { cut = true; continue; }
-          var top = a.getBoundingClientRect().top + y;
-          if (top < SCROLL_LIMIT) { last = a; continue; }
-          a.setAttribute('data-plainfeed-hidden', '1');
-          cut = true;
-        }
-        if (!cut || !last) return;
-
-        // The trailing spacers are not swept any more: those elements are
-        // recycled too, so marking them poisoned them exactly as it did the
-        // cards. Instagram's reserved height simply becomes part of the blank
-        // ending, which is what it looked like anyway.
-        addVoid();
-
-        if (capped) return;
-        capped = true;
-        send({ events: [{ source: 'R8', message:
-          'feed ended past ' + SCROLL_LIMIT + 'px (~15 posts)' }] });
+        try {
+          var el = ensureVoid();
+          if (!el) return;
+          var limit = activeLimit();
+          if (window.scrollY > limit) {
+            window.scrollTo(0, limit);
+            el.setAttribute('data-show', '1');
+            if (capped) return;
+            capped = true;
+            send({ events: [{ source: 'R8', message: 'feed capped at ' +
+              Math.round(limit) + 'px (' + seenCount + ' posts seen' +
+              (postCapAt === null ? ', pixel backstop' : '') + ')' }] });
+          } else if (window.scrollY < limit - 60) {
+            el.removeAttribute('data-show');
+          }
+        } catch (e) {}
       }
 
-      window.addEventListener('scroll', function () { capFeed(); }, { passive: true });
+      window.addEventListener('scroll', capScroll, { passive: true });
 
-      // --- marks must never outlive the content they were about ---------
-      // Instagram virtualises the feed: ~9 <article> elements are recycled for
-      // different posts as you scroll. A mark therefore follows the ELEMENT,
-      // not the post — so a card hidden once stayed hidden when it was reused
-      // to show something else. The feed appeared to stop after a few posts
-      // and repeat them, and scrolling fast "worked" only because it outran
-      // the settle before many elements were poisoned.
+      // --- marks are set to match, never cleared then recomputed --------
+      // Instagram recycles ~9 <article> elements, so a mark follows the
+      // ELEMENT and not the post: left alone it poisons whatever is shown in
+      // that element next (v1.14).
       //
-      // Every pass therefore clears our marks and decides again from what is
-      // on screen now. This runs inside one synchronous settle, so nothing
-      // paints between clearing and re-marking, and Instagram's own
-      // observers (which fire on a later frame) never see the cleared state.
-      function resetMarks() {
-        var marked = document.querySelectorAll(
-          '[data-plainfeed-hidden], [data-plainfeed-collapsed]');
-        for (var i = 0; i < marked.length; i++) {
-          marked[i].removeAttribute('data-plainfeed-hidden');
-          marked[i].removeAttribute('data-plainfeed-collapsed');
+      // The first fix cleared every mark each pass and decided again. That
+      // reintroduced the problem from the other side: un-collapsing cards
+      // ABOVE the viewport grew the document by ~740px each, and the forced
+      // layout that followed made the page jump back up a few posts, every
+      // pass, forever.
+      //
+      // So each rule now sets its attribute to match its current decision —
+      // added when it should be there, removed when it should not. An element
+      // only changes state when the content inside it changed, which is
+      // exactly what recycling does, and nothing is ever momentarily visible.
+      function mark(el, attr, on) {
+        if (on) {
+          if (!el.hasAttribute(attr)) el.setAttribute(attr, '1');
+        } else if (el.hasAttribute(attr)) {
+          el.removeAttribute(attr);
         }
       }
 
@@ -658,10 +722,9 @@ enum BlockingScript {
           pending = null;
           var focusBefore = focusedEditable();
           runRule('mono', mono);            // re-add if IG replaces <body>
-          runRule('reset', resetMarks);     // marks are per-pass, not sticky
           runRule('R4', containReels);
           runRule('R7', hideSuggested);
-          runRule('R8', capFeed);
+          runRule('R8', watchPosts);
           checkFocusStolen(focusBefore);
           runRule('report', report);
         }, 150);
@@ -669,10 +732,9 @@ enum BlockingScript {
 
       function start() {
         runRule('mono', mono);
-        runRule('reset', resetMarks);
         runRule('R4', containReels);
         runRule('R7', hideSuggested);
-        runRule('R8', capFeed);
+        runRule('R8', watchPosts);
         runRule('report', report);
         new MutationObserver(schedule).observe(document.documentElement, {
           childList: true, subtree: true

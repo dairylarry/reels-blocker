@@ -28,6 +28,9 @@ BUILD_NO="${BUILD_NO:-$(date +%Y%m%d%H%M)}"
 # App Store Connect API key, when present. Needed for BOTH steps on a machine
 # with no signed-in Xcode account (CI): without it the archive cannot create a
 # provisioning profile and fails before the upload is even attempted.
+# NOTE: expanded as ${AUTH[@]+"${AUTH[@]}"} below, not "${AUTH[@]}". macOS
+# ships bash 3.2, where an empty array under `set -u` is an unbound variable
+# and the script dies before archiving.
 AUTH=()
 if [[ -n "${ASC_KEY_ID:-}" ]]; then
   AUTH=(-authenticationKeyID "$ASC_KEY_ID"
@@ -43,7 +46,7 @@ xcodebuild -project Plainfeed.xcodeproj -scheme Plainfeed \
   DEVELOPMENT_TEAM="$TEAM_ID" \
   CURRENT_PROJECT_VERSION="$BUILD_NO" \
   -allowProvisioningUpdates \
-  "${AUTH[@]}" \
+  ${AUTH[@]+"${AUTH[@]}"} \
   archive
 
 echo "==> uploading to App Store Connect"
@@ -52,7 +55,7 @@ xcodebuild -exportArchive \
   -exportOptionsPlist ExportOptions.plist \
   -exportPath build/export \
   -allowProvisioningUpdates \
-  "${AUTH[@]}"
+  ${AUTH[@]+"${AUTH[@]}"}
 
 echo "==> uploaded. Processing takes ~5-15 min, then it appears in TestFlight."
 echo "    Build number: $BUILD_NO"

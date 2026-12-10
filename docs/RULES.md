@@ -6,10 +6,12 @@ settings that apply to everything equally (the monochrome filter, tap-to-play,
 opening to the inbox) are app behaviour, not rules, and live in
 [../README.md](../README.md).
 
-**Last updated:** 2026-12-10 · v1.14 · 7 rules
+**Last updated:** 2026-12-10 · v1.16 · 7 rules
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-12-10 | 1.16 | **R8** counts posts seen (15), with the pixel cap as a backstop |
+| 2026-12-10 | 1.15 | **R8** reads scroll position only — it no longer measures or marks feed content |
 | 2026-12-10 | 1.14 | marks are per-pass — Instagram recycles cards, so a mark must not outlive the post |
 | 2026-11-12 | 1.13 | **R7** no longer hides posts from unverified accounts |
 | 2026-11-12 | 1.11 | **R8** ends the feed in blank space instead of clamping |
@@ -48,7 +50,7 @@ prefix would block every reel sent to you in a DM.
 | R3 | `a[href="/reels/"]` | Reels tab never paints |
 | R4 | queued reels in the reel viewer | removed, leaving only the one you opened |
 | R7 | algorithmically injected feed cards | collapsed to 1px on the home feed |
-| R8 | the home feed past ~11,000px of scroll | posts end; you scroll into blank space and "That's all." |
+| R8 | the home feed past 15 posts seen (or ~11,000px) | scrolling is held; a sheet covers it reading "That's all." |
 
 **R7 never runs on `/direct/**`, `/accounts/**`, `/challenge/**`,
 `/two_factor/**` or `/oauth/**`.** It matches on `<article>`, and an unscoped

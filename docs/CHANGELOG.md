@@ -3,6 +3,67 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.16 — 2026-12-10 — the cap counts posts again
+
+**Changed**
+- **R8 limits by actual posts seen — 15 — not by scroll distance.** Counting
+  `<article>` elements still cannot work (Instagram recycles ~9 of them), but
+  counting distinct **post IDs** does, because the key is the content rather
+  than the element.
+
+  `IntersectionObserver` reports what has actually been on screen without ever
+  calling `getBoundingClientRect`: the browser computes it off the main
+  thread, so none of the forced-layout trouble that caused v1.14's scroll
+  jumping applies. Reading content was never the problem — measuring geometry
+  was.
+- **The pixel cap stays as a backstop.** Identifying a post needs a link
+  selector, which is the fragile layer; if Instagram changes it we would stop
+  counting, and a cap that never fires fails toward *more* feed. Whichever
+  limit is stricter wins, so it always fails toward less.
+- Diagnostics now report both: `12 of 15 posts seen, scrollY=8200 of 11000
+  (pixel backstop)`.
+
+**Fixed**
+- `testflight.sh` died before archiving with `AUTH[@]: unbound variable`.
+  macOS ships bash 3.2, where an empty array under `set -u` counts as unbound;
+  the CI change in v1.14 introduced that into the archive step, which every
+  local upload runs. Expanded as `${AUTH[@]+"${AUTH[@]}"}` now.
+
+## v1.15 — 2026-12-10 — the feed cap stops measuring the page
+
+**Fixed**
+- **Scrolling a few posts down threw you back up, repeatedly.** Introduced by
+  v1.14's fix. Clearing every mark each pass un-collapsed suggested cards
+  *above* the viewport — ~740px each — and the forced layout that followed made
+  the page jump back a few posts. Every settle did it again, so it looped.
+
+**Changed**
+- **R8 now reads `window.scrollY` and nothing else.** No article is measured
+  and none is marked.
+
+  Measuring positions was unworkable twice over. Positions exist only for
+  visible elements, so measuring meant un-hiding first — and un-hiding above
+  the viewport is what shoved the page up. The measurement was also unstable in
+  its own right: R7 collapses cards from ~740px to 1px, so a fixed pixel depth
+  covered a different number of posts depending on how many suggestions
+  happened to be collapsed above it.
+
+  Scroll position costs nothing to read, belongs to the browser rather than to
+  Instagram's markup, and cannot be perturbed by our own rules. It measures how
+  far you have scrolled rather than what the page contains.
+- **The ending is a fixed sheet** in the page's own colour with the same quiet
+  "That's all." — shown on reaching the cap, dismissed on scrolling back. Being
+  fixed, it covers the feed without touching a single feed element, which is
+  what made every earlier version fight Instagram's recycling.
+- **R7 and R4 set their marks to match** rather than clearing and recomputing,
+  so an element changes state only when the content inside it changed — which
+  is exactly what recycling does — and nothing is ever momentarily visible.
+
+**Tests**
+- Six R8 behaviours replace the old ones: it marks no feed content, leaves you
+  alone below the cap, holds you at it, shows and clears the ending. The
+  recycling guard from v1.14 still passes.
+
 ## v1.14 — 2026-12-10 — marks no longer outlive the post they were about
 
 **Fixed**
@@ -311,6 +372,67 @@ identified without plugging it into Xcode.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.16 — 2026-12-10 — the cap counts posts again
+
+**Changed**
+- **R8 limits by actual posts seen — 15 — not by scroll distance.** Counting
+  `<article>` elements still cannot work (Instagram recycles ~9 of them), but
+  counting distinct **post IDs** does, because the key is the content rather
+  than the element.
+
+  `IntersectionObserver` reports what has actually been on screen without ever
+  calling `getBoundingClientRect`: the browser computes it off the main
+  thread, so none of the forced-layout trouble that caused v1.14's scroll
+  jumping applies. Reading content was never the problem — measuring geometry
+  was.
+- **The pixel cap stays as a backstop.** Identifying a post needs a link
+  selector, which is the fragile layer; if Instagram changes it we would stop
+  counting, and a cap that never fires fails toward *more* feed. Whichever
+  limit is stricter wins, so it always fails toward less.
+- Diagnostics now report both: `12 of 15 posts seen, scrollY=8200 of 11000
+  (pixel backstop)`.
+
+**Fixed**
+- `testflight.sh` died before archiving with `AUTH[@]: unbound variable`.
+  macOS ships bash 3.2, where an empty array under `set -u` counts as unbound;
+  the CI change in v1.14 introduced that into the archive step, which every
+  local upload runs. Expanded as `${AUTH[@]+"${AUTH[@]}"}` now.
+
+## v1.15 — 2026-12-10 — the feed cap stops measuring the page
+
+**Fixed**
+- **Scrolling a few posts down threw you back up, repeatedly.** Introduced by
+  v1.14's fix. Clearing every mark each pass un-collapsed suggested cards
+  *above* the viewport — ~740px each — and the forced layout that followed made
+  the page jump back a few posts. Every settle did it again, so it looped.
+
+**Changed**
+- **R8 now reads `window.scrollY` and nothing else.** No article is measured
+  and none is marked.
+
+  Measuring positions was unworkable twice over. Positions exist only for
+  visible elements, so measuring meant un-hiding first — and un-hiding above
+  the viewport is what shoved the page up. The measurement was also unstable in
+  its own right: R7 collapses cards from ~740px to 1px, so a fixed pixel depth
+  covered a different number of posts depending on how many suggestions
+  happened to be collapsed above it.
+
+  Scroll position costs nothing to read, belongs to the browser rather than to
+  Instagram's markup, and cannot be perturbed by our own rules. It measures how
+  far you have scrolled rather than what the page contains.
+- **The ending is a fixed sheet** in the page's own colour with the same quiet
+  "That's all." — shown on reaching the cap, dismissed on scrolling back. Being
+  fixed, it covers the feed without touching a single feed element, which is
+  what made every earlier version fight Instagram's recycling.
+- **R7 and R4 set their marks to match** rather than clearing and recomputing,
+  so an element changes state only when the content inside it changed — which
+  is exactly what recycling does — and nothing is ever momentarily visible.
+
+**Tests**
+- Six R8 behaviours replace the old ones: it marks no feed content, leaves you
+  alone below the cap, holds you at it, shows and clears the ending. The
+  recycling guard from v1.14 still passes.
 
 ## v1.14 — 2026-12-10 — marks no longer outlive the post they were about
 
