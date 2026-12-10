@@ -677,12 +677,23 @@ enum BlockingScript {
         return el;
       }
 
-      // How far past the limit a gesture may carry before it is stopped
-      // outright. Below this the scroll is left alone until the gesture ends
-      // and then eased back; snapping on every scroll event fought momentum
-      // and felt like hitting a wall. The sheet is already covering the feed
-      // throughout, so nothing beyond the limit is visible either way.
-      var SLACK = 600;
+      // The two feel knobs.
+      //
+      // SLACK is how far a gesture may carry past the limit before it is
+      // brought back. It is also exactly how far the ease-back travels, so it
+      // is the distance you SEE move. At 600px that was about half a post —
+      // too much. iOS rubber-banding at the end of a scroll view is on the
+      // order of 150px, and that is what this is tuned to.
+      //
+      // SETTLE is how long after the last scroll event the ease-back runs.
+      // Long enough not to fight a gesture, short enough not to feel late.
+      //
+      // Snapping on every scroll event (the first version) fought momentum and
+      // felt like a wall; easing back 600px (the second) moved the page under
+      // you. The sheet covers the feed throughout either way, so nothing past
+      // the limit is ever visible and the slack costs nothing but feel.
+      var SLACK = 170;
+      var SETTLE = 100;
       var settleTimer = null;
 
       function easeBack(limit) {
@@ -708,14 +719,17 @@ enum BlockingScript {
                 (postCapAt === null ? ', pixel backstop' : '') + ')' }] });
             }
             if (y > limit + SLACK) {
-              easeBack(limit);            // runaway momentum: stop it now
+              // Past the slack: bring it back now rather than waiting, but
+              // still smoothly — never an instant jump.
+              if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+              easeBack(limit);
               return;
             }
             if (settleTimer) clearTimeout(settleTimer);
             settleTimer = setTimeout(function () {
               settleTimer = null;
               easeBack(limit);            // the gesture is over; settle gently
-            }, 160);
+            }, SETTLE);
           } else if (y < limit - 60) {
             el.removeAttribute('data-show');
           }

@@ -3,6 +3,19 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.18 — 2026-12-10 — less travel on the settle
+
+**Changed**
+- **The ease-back travelled too far.** The slack is exactly the distance you
+  see move, and 600px was about half a post. Cut to **170px**, which is the
+  order of iOS rubber-banding at the end of a scroll view, with the settle
+  delay shortened from 160ms to 100ms.
+- Past the slack it is now brought back **smoothly** rather than instantly, so
+  there is no hard snap in any case.
+
+The two feel knobs are `SLACK` and `SETTLE` in `BlockingScript.swift`, both
+commented with what each one changes.
+
 ## v1.17 — 2026-12-10 — a gentler stop
 
 **Changed**
@@ -385,6 +398,19 @@ identified without plugging it into Xcode.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.18 — 2026-12-10 — less travel on the settle
+
+**Changed**
+- **The ease-back travelled too far.** The slack is exactly the distance you
+  see move, and 600px was about half a post. Cut to **170px**, which is the
+  order of iOS rubber-banding at the end of a scroll view, with the settle
+  delay shortened from 160ms to 100ms.
+- Past the slack it is now brought back **smoothly** rather than instantly, so
+  there is no hard snap in any case.
+
+The two feel knobs are `SLACK` and `SETTLE` in `BlockingScript.swift`, both
+commented with what each one changes.
 
 ## v1.17 — 2026-12-10 — a gentler stop
 

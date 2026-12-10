@@ -152,7 +152,7 @@ const state = (el) =>
 
   // Past it: held at the cap, and the ending appears.
   // Just past the limit: left alone during the gesture, eased back after it.
-  Object.defineProperty(window, 'scrollY', { value: 11200, configurable: true });
+  Object.defineProperty(window, 'scrollY', { value: 11100, configurable: true });
   window.dispatchEvent(new window.Event('scroll'));
   check('R8 does not fight the gesture', scrollTo.length === 0,
         'snapping on every scroll event feels like hitting a wall');
@@ -161,7 +161,7 @@ const state = (el) =>
         `settled at ${scrollTo.at(-1)}`);
 
   // Runaway momentum is stopped outright rather than eased.
-  Object.defineProperty(window, 'scrollY', { value: 12000, configurable: true });
+  Object.defineProperty(window, 'scrollY', { value: 11500, configurable: true });
   window.dispatchEvent(new window.Event('scroll'));
   check('R8 stops runaway momentum immediately', scrollTo.at(-1) === 11000,
         `scrolled to ${scrollTo.at(-1)}`);
