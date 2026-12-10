@@ -6,10 +6,11 @@ settings that apply to everything equally (the monochrome filter, tap-to-play,
 opening to the inbox) are app behaviour, not rules, and live in
 [../README.md](../README.md).
 
-**Last updated:** 2026-12-10 · v1.16 · 7 rules
+**Last updated:** 2026-12-10 · v1.17 · 7 rules
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-12-10 | 1.17 | **R8** eases back at the limit instead of snapping |
 | 2026-12-10 | 1.16 | **R8** counts posts seen (15), with the pixel cap as a backstop |
 | 2026-12-10 | 1.15 | **R8** reads scroll position only — it no longer measures or marks feed content |
 | 2026-12-10 | 1.14 | marks are per-pass — Instagram recycles cards, so a mark must not outlive the post |

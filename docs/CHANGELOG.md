@@ -3,6 +3,19 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.17 — 2026-12-10 — a gentler stop
+
+**Changed**
+- **Reaching the limit no longer fights your gesture.** It called `scrollTo`
+  on every scroll event past the cap, which fought momentum and felt like
+  hitting a wall. Now a gesture is left alone up to 600px past the limit and
+  eased back with smooth scrolling 160ms after scrolling stops. Only runaway
+  momentum beyond that slack is stopped outright.
+
+  Nothing past the limit is visible either way — the sheet covers the feed
+  throughout — so the slack costs nothing.
+- **The sheet fades in** over 260ms rather than appearing instantly.
+
 ## v1.16 — 2026-12-10 — the cap counts posts again
 
 **Changed**
@@ -372,6 +385,19 @@ identified without plugging it into Xcode.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.17 — 2026-12-10 — a gentler stop
+
+**Changed**
+- **Reaching the limit no longer fights your gesture.** It called `scrollTo`
+  on every scroll event past the cap, which fought momentum and felt like
+  hitting a wall. Now a gesture is left alone up to 600px past the limit and
+  eased back with smooth scrolling 160ms after scrolling stops. Only runaway
+  momentum beyond that slack is stopped outright.
+
+  Nothing past the limit is visible either way — the sheet covers the feed
+  throughout — so the slack costs nothing.
+- **The sheet fades in** over 260ms rather than appearing instantly.
 
 ## v1.16 — 2026-12-10 — the cap counts posts again
 

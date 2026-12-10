@@ -137,7 +137,11 @@ const state = (el) =>
         'marking articles is what fought Instagram\'s recycling');
 
   const scrollTo = [];
-  window.scrollTo = (x, y) => { scrollTo.push(y); Object.defineProperty(window, 'scrollY', { value: y, configurable: true }); };
+  window.scrollTo = (a, b) => {
+    const y = typeof a === 'object' ? a.top : b;       // eased calls pass options
+    scrollTo.push(y);
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+  };
 
   // Below the cap: nothing happens.
   Object.defineProperty(window, 'scrollY', { value: 5000, configurable: true });
@@ -147,9 +151,20 @@ const state = (el) =>
         !doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
 
   // Past it: held at the cap, and the ending appears.
+  // Just past the limit: left alone during the gesture, eased back after it.
+  Object.defineProperty(window, 'scrollY', { value: 11200, configurable: true });
+  window.dispatchEvent(new window.Event('scroll'));
+  check('R8 does not fight the gesture', scrollTo.length === 0,
+        'snapping on every scroll event feels like hitting a wall');
+  await new Promise((r) => setTimeout(r, 250));
+  check('R8 eases back once scrolling stops', scrollTo.at(-1) === 11000,
+        `settled at ${scrollTo.at(-1)}`);
+
+  // Runaway momentum is stopped outright rather than eased.
   Object.defineProperty(window, 'scrollY', { value: 12000, configurable: true });
   window.dispatchEvent(new window.Event('scroll'));
-  check('R8 holds you at the cap', scrollTo.at(-1) === 11000, `scrolled to ${scrollTo.at(-1)}`);
+  check('R8 stops runaway momentum immediately', scrollTo.at(-1) === 11000,
+        `scrolled to ${scrollTo.at(-1)}`);
   check('R8 shows the ending',
         doc.getElementById('plainfeed-void')?.hasAttribute('data-show'));
   check('R8 puts a line in the ending',
@@ -176,9 +191,10 @@ const state = (el) =>
 
     r.io.fire(arts.slice(15, 16));          // the 16th
     const scrolled = [];
-    r.window.scrollTo = (x, y) => scrolled.push(y);
+    r.window.scrollTo = (a, b) => scrolled.push(typeof a === 'object' ? a.top : b);
     Object.defineProperty(r.window, 'scrollY', { value: 3600, configurable: true });
     r.window.dispatchEvent(new r.window.Event('scroll'));
+    await new Promise((res) => setTimeout(res, 250));
     check('R8 caps once the 16th post is seen', scrolled.at(-1) === 3000,
           `held at ${scrolled.at(-1)}, expected where the 16th appeared (3000)`);
     check('R8 shows the ending on the post limit',

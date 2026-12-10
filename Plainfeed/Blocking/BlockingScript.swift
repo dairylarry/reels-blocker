@@ -55,16 +55,23 @@ enum BlockingScript {
       left: 0; right: 0; top: 0;
       bottom: calc(60px + env(safe-area-inset-bottom, 0px));
       background: var(--ig-primary-background, Canvas);
-      display: none;
+      display: flex;
       align-items: center;
       justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 260ms ease, visibility 0s linear 260ms;
       font: 500 17px/1.4 -apple-system, system-ui, sans-serif;
       letter-spacing: 0.2px;
       color: #8e8e8e;
       z-index: 2147483646;
       pointer-events: none;
     }
-    #plainfeed-void[data-show="1"] { display: flex; }
+    #plainfeed-void[data-show="1"] {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 260ms ease, visibility 0s;
+    }
 
     /* 40% monochrome. A display setting, not a blocking rule — it decides
        nothing, it tints everything equally.
@@ -670,21 +677,46 @@ enum BlockingScript {
         return el;
       }
 
+      // How far past the limit a gesture may carry before it is stopped
+      // outright. Below this the scroll is left alone until the gesture ends
+      // and then eased back; snapping on every scroll event fought momentum
+      // and felt like hitting a wall. The sheet is already covering the feed
+      // throughout, so nothing beyond the limit is visible either way.
+      var SLACK = 600;
+      var settleTimer = null;
+
+      function easeBack(limit) {
+        if (window.scrollY <= limit) return;
+        try { window.scrollTo({ top: limit, behavior: 'smooth' }); }
+        catch (e) { window.scrollTo(0, limit); }
+      }
+
       function capScroll() {
         if (!onFeed()) return;
         try {
           var el = ensureVoid();
           if (!el) return;
           var limit = activeLimit();
-          if (window.scrollY > limit) {
-            window.scrollTo(0, limit);
+          var y = window.scrollY;
+
+          if (y > limit) {
             el.setAttribute('data-show', '1');
-            if (capped) return;
-            capped = true;
-            send({ events: [{ source: 'R8', message: 'feed capped at ' +
-              Math.round(limit) + 'px (' + seenCount + ' posts seen' +
-              (postCapAt === null ? ', pixel backstop' : '') + ')' }] });
-          } else if (window.scrollY < limit - 60) {
+            if (!capped) {
+              capped = true;
+              send({ events: [{ source: 'R8', message: 'feed capped at ' +
+                Math.round(limit) + 'px (' + seenCount + ' posts seen' +
+                (postCapAt === null ? ', pixel backstop' : '') + ')' }] });
+            }
+            if (y > limit + SLACK) {
+              easeBack(limit);            // runaway momentum: stop it now
+              return;
+            }
+            if (settleTimer) clearTimeout(settleTimer);
+            settleTimer = setTimeout(function () {
+              settleTimer = null;
+              easeBack(limit);            // the gesture is over; settle gently
+            }, 160);
+          } else if (y < limit - 60) {
             el.removeAttribute('data-show');
           }
         } catch (e) {}
