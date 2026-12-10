@@ -576,6 +576,12 @@ notice — not magic, just knowing which premise died.
 failure mode nobody anticipated is as invisible as it is today. They are a
 ratchet: each breakage teaches us one more assertion worth keeping.
 
+**A failure must persist to be reported.** The diagnostics log a failure only
+after two consecutive reports (`DiagnosticsStore.failuresBeforeLogging`). This
+is the general form of the rule below, added after the same mistake was patched
+case-by-case six times. A genuinely broken rule fails every pass, so nothing
+real is hidden.
+
 **Anchor on a settled state, never a transient one.** Five of our assertions
 have had to be retuned, and every single one failed the same way: the condition
 was true at rest but briefly false while loading, scrolling or settling. A

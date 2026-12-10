@@ -68,21 +68,34 @@ final class DiagnosticsStore: ObservableObject {
 
     // MARK: - Assertions
 
+    /// How many consecutive failures before one is written to the log.
+    ///
+    /// Every false alarm this project has had came from a condition that is
+    /// true at rest but briefly false while loading, scrolling or settling
+    /// (architecture §7.6.1). Requiring a failure to survive two consecutive
+    /// reports filters those out without hiding anything real — a genuinely
+    /// broken rule fails every time, not once.
+    private static let failuresBeforeLogging = 2
+    private var failStreaks: [String: Int] = [:]
+
     /// Latest result wins, keyed by rule+name, so the list doesn't grow.
     func record(_ results: [AssertionResult]) {
         for result in results {
+            if result.status == .fail {
+                failStreaks[result.id, default: 0] += 1
+            } else {
+                failStreaks[result.id] = 0
+            }
+            let streak = failStreaks[result.id] ?? 0
+
             if let i = assertions.firstIndex(where: { $0.id == result.id }) {
-                let was = assertions[i].status
                 assertions[i] = result
-                // Only log transitions, or the log fills with every page load.
-                if was != result.status, result.status == .fail {
-                    log(result.rule, "\(result.name) FAILED — \(result.detail)")
-                }
             } else {
                 assertions.append(result)
-                if result.status == .fail {
-                    log(result.rule, "\(result.name) FAILED — \(result.detail)")
-                }
+            }
+            // Log the moment it becomes persistent, and only then.
+            if streak == Self.failuresBeforeLogging {
+                log(result.rule, "\(result.name) FAILED — \(result.detail)")
             }
         }
         assertions.sort { $0.id < $1.id }

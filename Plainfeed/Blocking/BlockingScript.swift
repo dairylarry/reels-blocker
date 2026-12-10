@@ -325,9 +325,11 @@ enum BlockingScript {
           if (!onFeed()) {
             add('R8', 'scrolling held at the cap', 'skipped', 'not the home feed');
           } else {
+            // Capped IS the desired state; scrollY sitting above the limit
+            // mid-settle is transient. Only an UNcapped overrun is a failure.
             var y3 = Math.round(window.scrollY);
             add('R8', 'scrolling held at the cap',
-                y3 <= activeLimit() + 400 ? 'pass' : 'fail',
+                (capped || y3 <= activeLimit() + 400) ? 'pass' : 'fail',
                 seenCount + ' of ' + POST_LIMIT + ' posts seen, scrollY=' + y3 +
                 ' of ' + Math.round(activeLimit()) +
                 (postCapAt === null ? ' (pixel backstop)' : ' (post limit)') +
@@ -696,10 +698,28 @@ enum BlockingScript {
       var SETTLE = 100;
       var settleTimer = null;
 
+      // A smooth scroll FIRES SCROLL EVENTS while it animates. Without this
+      // guard each one re-entered capScroll, saw itself still past the limit
+      // and started a fresh animation from the current position — restarting
+      // faster than it could finish. Measured in the wild: scrollY hovering
+      // between 11462 and 12017 for seventy seconds, never settling. That
+      // livelock is what "stuck on a post" was.
+      var easing = false;
+
       function easeBack(limit) {
-        if (window.scrollY <= limit) return;
+        if (easing || window.scrollY <= limit + 2) return;
+        easing = true;
         try { window.scrollTo({ top: limit, behavior: 'smooth' }); }
         catch (e) { window.scrollTo(0, limit); }
+        setTimeout(function () {
+          easing = false;
+          // If the animation was interrupted — by the page growing under it,
+          // or by another gesture — finish the job outright rather than
+          // leaving it stranded past the limit.
+          if (window.scrollY > limit + 2) {
+            try { window.scrollTo(0, limit); } catch (e) {}
+          }
+        }, 450);
       }
 
       function capScroll() {

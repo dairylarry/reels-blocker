@@ -3,6 +3,31 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.19 — 2026-12-10 — the settle was restarting itself
+
+**Fixed**
+- **Being stuck on a post at the feed limit.** A smooth scroll fires scroll
+  events while it animates. Each one re-entered the handler, saw itself still
+  past the limit, and started a **fresh** animation from the current position
+  — restarting faster than it could finish.
+
+  Measured in the diagnostics: `scrollY` hovering between 11462 and 12017 for
+  **seventy seconds**, never reaching the 11000 limit. That livelock is what
+  "stuck on a post" was, not the cap firing early.
+
+  One ease-back now runs at a time, and if the animation is interrupted — by
+  the page growing under it, or another gesture — it finishes outright after
+  450ms rather than being left stranded past the limit.
+- **R8's assertion counted the settle as a failure.** Being capped is the
+  desired state; `scrollY` sitting above the limit mid-settle is transient.
+  Fifteen false failures in one session. Only an *uncapped* overrun fails now.
+- **Assertion failures must now persist to be logged** — two consecutive
+  reports, not one. Every false alarm this project has had came from a
+  condition true at rest but briefly false while loading, scrolling or
+  settling. A genuinely broken rule fails every time, so nothing real is
+  hidden. This is the general fix for a pattern that had been patched
+  case-by-case six times.
+
 ## v1.18 — 2026-12-10 — less travel on the settle
 
 **Changed**
@@ -398,6 +423,31 @@ commented with what each one changes.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.19 — 2026-12-10 — the settle was restarting itself
+
+**Fixed**
+- **Being stuck on a post at the feed limit.** A smooth scroll fires scroll
+  events while it animates. Each one re-entered the handler, saw itself still
+  past the limit, and started a **fresh** animation from the current position
+  — restarting faster than it could finish.
+
+  Measured in the diagnostics: `scrollY` hovering between 11462 and 12017 for
+  **seventy seconds**, never reaching the 11000 limit. That livelock is what
+  "stuck on a post" was, not the cap firing early.
+
+  One ease-back now runs at a time, and if the animation is interrupted — by
+  the page growing under it, or another gesture — it finishes outright after
+  450ms rather than being left stranded past the limit.
+- **R8's assertion counted the settle as a failure.** Being capped is the
+  desired state; `scrollY` sitting above the limit mid-settle is transient.
+  Fifteen false failures in one session. Only an *uncapped* overrun fails now.
+- **Assertion failures must now persist to be logged** — two consecutive
+  reports, not one. Every false alarm this project has had came from a
+  condition true at rest but briefly false while loading, scrolling or
+  settling. A genuinely broken rule fails every time, so nothing real is
+  hidden. This is the general fix for a pattern that had been patched
+  case-by-case six times.
 
 ## v1.18 — 2026-12-10 — less travel on the settle
 

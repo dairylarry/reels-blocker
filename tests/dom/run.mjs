@@ -160,6 +160,18 @@ const state = (el) =>
   check('R8 eases back once scrolling stops', scrollTo.at(-1) === 11000,
         `settled at ${scrollTo.at(-1)}`);
 
+  // The guard against the ease-back restarting itself. A smooth scroll fires
+  // scroll events; without this each one started a fresh animation and the
+  // page never settled.
+  {
+    const before = scrollTo.length;
+    Object.defineProperty(window, 'scrollY', { value: 11600, configurable: true });
+    for (let i = 0; i < 8; i++) window.dispatchEvent(new window.Event('scroll'));
+    check('R8 does not restart the settle on every scroll event',
+          scrollTo.length - before <= 1,
+          `${scrollTo.length - before} scrollTo calls from 8 events — livelock`);
+  }
+
   // Runaway momentum is stopped outright rather than eased.
   Object.defineProperty(window, 'scrollY', { value: 11500, configurable: true });
   window.dispatchEvent(new window.Event('scroll'));
