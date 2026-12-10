@@ -88,13 +88,18 @@ Automatic Updates in TestFlight on the phone, removes this step for good.
 
 ## Automatic deployment
 
-Pushing to `main` builds and uploads to TestFlight via
-[.github/workflows/testflight.yml](.github/workflows/testflight.yml) — **but
-only if the tests pass first**. Route rules, script syntax and rule behaviour
-all gate the deploy, deliberately: those tests have caught two bugs that had
-already reached the phone, and a broken rule degrades the feed silently.
+[.github/workflows/testflight.yml](.github/workflows/testflight.yml) does two
+separate things:
 
-Add `[skip deploy]` to a commit message for docs-only changes.
+- **Every push to `main` runs the tests** — route rules, script syntax and rule
+  behaviour. Nothing is shipped.
+- **Deploying is manual.** GitHub → Actions → TestFlight → *Run workflow*. The
+  tests have to pass first; a failing build is never uploaded.
+
+Deliberately not automatic: shipping every change is more than this project
+needs, and it would put a mistake on the phone without anyone choosing.
+`./scripts/testflight.sh` from this Mac remains the quickest route anyway
+(~3 minutes against 10–15 on GitHub's runners).
 
 ### One-time setup
 
@@ -119,11 +124,9 @@ repository *variable* named `TEAM_ID` if it ever changes.
 
 ### Worth knowing
 
-- **GitHub's macOS runners are much slower than this Mac** — expect 10–15
-  minutes rather than ~3.
-- **Every push to `main` ships**, so a mistake reaches the phone without you
-  choosing. The version banner is the source of truth for what is actually
-  installed; GitHub and your phone can disagree.
+- **The version banner is the source of truth** for what is actually on the
+  phone. A commit on GitHub does not mean a build was uploaded; the two drift
+  whenever one happens without the other.
 - Local `./scripts/testflight.sh` still works exactly as before. Without the
   `ASC_*` variables it signs with the Xcode account, as it always has.
 

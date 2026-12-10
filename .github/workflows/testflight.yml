@@ -1,12 +1,13 @@
 name: TestFlight
 
-# Pushing to main builds and uploads to TestFlight — but only if the rules
-# still behave. The tests gate the deploy deliberately: they have caught two
-# real bugs that reached the phone, and a broken rule rots the feed silently.
+# Tests run on every push. Deploying is MANUAL — run this workflow from the
+# Actions tab when you actually want a build on the phone. Shipping every
+# change was more than this project needs, and it would put a mistake on the
+# phone without anyone choosing.
 on:
   push:
     branches: [main]
-  workflow_dispatch:        # run by hand from the Actions tab
+  workflow_dispatch:        # the only thing that deploys
 
 concurrency:
   group: testflight
@@ -30,10 +31,9 @@ jobs:
         run: ./scripts/test-dom.sh
 
   deploy:
-    needs: test
+    needs: test                                  # never ship a failing build
     runs-on: macos-15
-    # Skip with [skip deploy] in the commit message, for docs-only changes.
-    if: "!contains(github.event.head_commit.message, '[skip deploy]')"
+    if: github.event_name == 'workflow_dispatch' # manual only
     steps:
       - uses: actions/checkout@v4
 
