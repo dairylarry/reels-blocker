@@ -3,6 +3,14 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.20 — 2026-12-10 — restore the signal for a stuck settle
+
+**Fixed**
+- v1.19 made R8's assertion pass whenever the feed was capped, which hid the
+  one failure worth catching: an ease-back that never lands. It now fails when
+  `scrollY` sits well beyond the slack, and transient overshoot is filtered by
+  the persist-across-two-reports rule instead.
+
 ## v1.19 — 2026-12-10 — the settle was restarting itself
 
 **Fixed**
@@ -423,6 +431,14 @@ commented with what each one changes.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.20 — 2026-12-10 — restore the signal for a stuck settle
+
+**Fixed**
+- v1.19 made R8's assertion pass whenever the feed was capped, which hid the
+  one failure worth catching: an ease-back that never lands. It now fails when
+  `scrollY` sits well beyond the slack, and transient overshoot is filtered by
+  the persist-across-two-reports rule instead.
 
 ## v1.19 — 2026-12-10 — the settle was restarting itself
 

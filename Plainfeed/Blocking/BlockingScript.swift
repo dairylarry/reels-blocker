@@ -325,11 +325,14 @@ enum BlockingScript {
           if (!onFeed()) {
             add('R8', 'scrolling held at the cap', 'skipped', 'not the home feed');
           } else {
-            // Capped IS the desired state; scrollY sitting above the limit
-            // mid-settle is transient. Only an UNcapped overrun is a failure.
+            // Passing whenever `capped` was too broad: it hid exactly the
+            // failure worth catching, a settle that never lands. Being within
+            // the slack is fine; being well beyond it means the ease-back is
+            // not working. Transient overshoot no longer logs anyway, since a
+            // failure must now persist across two reports.
             var y3 = Math.round(window.scrollY);
             add('R8', 'scrolling held at the cap',
-                (capped || y3 <= activeLimit() + 400) ? 'pass' : 'fail',
+                y3 <= activeLimit() + SLACK + 200 ? 'pass' : 'fail',
                 seenCount + ' of ' + POST_LIMIT + ' posts seen, scrollY=' + y3 +
                 ' of ' + Math.round(activeLimit()) +
                 (postCapAt === null ? ' (pixel backstop)' : ' (post limit)') +
