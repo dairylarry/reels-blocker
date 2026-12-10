@@ -186,6 +186,38 @@ crash): Xcode → Window → Organizer → Crashes, symbolicated automatically s
 Security → Analytics & Improvements → **Share With App Developers** on the
 phone.
 
+## Known issues
+
+**The feed still stops early (open, as of v1.21).** Scrolling the home feed
+stops after noticeably fewer than 15 posts.
+
+Four fixes have gone in, each a real and separate bug, and the symptom
+survived all of them:
+
+| | Fixed | Still happened |
+| --- | --- | --- |
+| v1.14 | marks poisoned recycled cards | yes |
+| v1.15–16 | stopped measuring article geometry; count posts instead | yes |
+| v1.17–19 | the ease-back livelocked, restarting itself every scroll event | yes |
+| v1.21 | state survived a client-side return to the feed | yes |
+
+**The leading untested hypothesis:** `IntersectionObserver` counts posts that
+were never really on screen. R7 collapses suggested cards to **1px**, and a
+1px element clears a 25% visibility threshold trivially — so collapsed cards
+in or near the viewport may register as "seen" the moment they are observed.
+That would run the count ahead of the posts actually read and cap early.
+Testing it means excluding `[data-plainfeed-collapsed]` from `notePostSeen`,
+and watching whether the count tracks reality.
+
+**What to collect next time:** the Diagnostics dump while it is happening. Two
+lines decide it —
+
+- `R8 scrolling held at the cap — N of 15 posts seen, scrollY=… of …` — if N
+  is near 15 while only a few posts were actually read, the counter is
+  over-counting and the hypothesis above is right.
+- `R8 feed state reset: … -> / (was N posts seen)` — added in v1.21. Its
+  absence on returning to the feed would mean the reset is not firing.
+
 ## Debugging with a signed-in Simulator
 
 **This is the fastest loop by a wide margin** and it is not obvious, so it is
