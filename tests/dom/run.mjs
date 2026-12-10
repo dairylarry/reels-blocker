@@ -136,6 +136,48 @@ const state = (el) =>
         /that's all/i.test(doc.getElementById('plainfeed-void')?.textContent ?? ''));
 }
 
+// ------------------------------------------- recycled cards (R7/R8) -----
+{
+  // Instagram virtualises the feed: it keeps ~9 <article> elements and reuses
+  // them for different posts as you scroll. A mark left on one therefore
+  // follows the element, not the post — so a card hidden once stays hidden
+  // when it is recycled to show something else. Symptoms: the feed stops
+  // early and repeats posts.
+  const { doc, window } = await run('feed.html', 'https://www.instagram.com/');
+  const injected = doc.getElementById('injected');
+  check('recycling: the injected card starts collapsed',
+        injected.hasAttribute('data-plainfeed-collapsed'));
+
+  // Recycle it: same element, now showing an ordinary post from someone you
+  // follow. The Follow button is gone.
+  injected.querySelector('[role="button"]:not([role="button"] [role="button"])');
+  [...injected.querySelectorAll('[role="button"]')]
+    .filter((b) => /follow/i.test(b.textContent) && !b.querySelector('svg'))
+    .forEach((b) => b.remove());
+  [...injected.querySelectorAll('span')]
+    .filter((x) => /suggested/i.test(x.textContent)).forEach((x) => x.remove());
+
+  // Nudge the observer and let the rules run again.
+  doc.body.appendChild(doc.createElement('span'));
+  await new Promise((r) => setTimeout(r, 300));
+
+  check('recycling: a recycled card is re-evaluated, not left hidden',
+        !injected.hasAttribute('data-plainfeed-collapsed') &&
+        !injected.hasAttribute('data-plainfeed-hidden'),
+        'the mark follows the element, so the post shown in it disappears');
+}
+
+// ------------------------------------------------- comments (R7) --------
+{
+  const { doc } = await run('post-detail.html', 'https://www.instagram.com/p/ABC123/');
+  check('R7 does not hide a post you opened to read comments',
+        state(doc.getElementById('post')) === 'untouched',
+        `was ${state(doc.getElementById('post'))} — "Reply" is a text button with no icon`);
+  check('comments remain readable',
+        doc.querySelectorAll('#comments li').length === 2 &&
+        state(doc.getElementById('comments')) === 'untouched');
+}
+
 // -------------------------------------------------------------- route ----
 {
   const { doc } = await run('feed.html', 'https://www.instagram.com/accounts/login/');

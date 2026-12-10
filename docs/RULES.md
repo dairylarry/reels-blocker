@@ -6,10 +6,11 @@ settings that apply to everything equally (the monochrome filter, tap-to-play,
 opening to the inbox) are app behaviour, not rules, and live in
 [../README.md](../README.md).
 
-**Last updated:** 2026-11-12 · v1.13 · 7 rules
+**Last updated:** 2026-12-10 · v1.14 · 7 rules
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-12-10 | 1.14 | marks are per-pass — Instagram recycles cards, so a mark must not outlive the post |
 | 2026-11-12 | 1.13 | **R7** no longer hides posts from unverified accounts |
 | 2026-11-12 | 1.11 | **R8** ends the feed in blank space instead of clamping |
 | 2026-11-09 | 1.10 | **R8** feed capped by scroll depth; **R7** now collapses instead of removing |

@@ -283,3 +283,15 @@ symptom without ever having been the cause.
 `scrollY`, URL paths, element geometry — over anything that depends on how
 Instagram chooses to materialise its DOM. The virtualisation window is an
 implementation detail and can change without notice; scroll position cannot.
+
+
+### Virtualisation bites twice
+
+Beyond "you cannot count cards", recycling means **a DOM mark follows the
+element, not the content**. Marking a card hidden poisons whatever post
+Instagram later renders into that element. Symptoms seen in the wild: the feed
+stopping after ~4 posts, the same posts repeating, and comments occasionally
+not showing — all one cause (fixed v1.14).
+
+Any rule that writes an attribute onto feed content must clear and recompute
+it every pass.

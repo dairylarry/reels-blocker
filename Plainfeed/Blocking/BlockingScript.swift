@@ -616,17 +616,10 @@ enum BlockingScript {
         }
         if (!cut || !last) return;
 
-        var container = last.parentElement;
-        while (container && container.querySelectorAll('article').length < 2) {
-          container = container.parentElement;
-        }
-        if (container) {
-          var seen = false;
-          Array.prototype.slice.call(container.children).forEach(function (child) {
-            if (child.contains(last)) { seen = true; return; }
-            if (seen) child.setAttribute('data-plainfeed-hidden', '1');
-          });
-        }
+        // The trailing spacers are not swept any more: those elements are
+        // recycled too, so marking them poisoned them exactly as it did the
+        // cards. Instagram's reserved height simply becomes part of the blank
+        // ending, which is what it looked like anyway.
         addVoid();
 
         if (capped) return;
@@ -637,6 +630,27 @@ enum BlockingScript {
 
       window.addEventListener('scroll', function () { capFeed(); }, { passive: true });
 
+      // --- marks must never outlive the content they were about ---------
+      // Instagram virtualises the feed: ~9 <article> elements are recycled for
+      // different posts as you scroll. A mark therefore follows the ELEMENT,
+      // not the post — so a card hidden once stayed hidden when it was reused
+      // to show something else. The feed appeared to stop after a few posts
+      // and repeat them, and scrolling fast "worked" only because it outran
+      // the settle before many elements were poisoned.
+      //
+      // Every pass therefore clears our marks and decides again from what is
+      // on screen now. This runs inside one synchronous settle, so nothing
+      // paints between clearing and re-marking, and Instagram's own
+      // observers (which fire on a later frame) never see the cleared state.
+      function resetMarks() {
+        var marked = document.querySelectorAll(
+          '[data-plainfeed-hidden], [data-plainfeed-collapsed]');
+        for (var i = 0; i < marked.length; i++) {
+          marked[i].removeAttribute('data-plainfeed-hidden');
+          marked[i].removeAttribute('data-plainfeed-collapsed');
+        }
+      }
+
       var pending = null;
       function schedule() {
         if (pending) return;
@@ -644,6 +658,7 @@ enum BlockingScript {
           pending = null;
           var focusBefore = focusedEditable();
           runRule('mono', mono);            // re-add if IG replaces <body>
+          runRule('reset', resetMarks);     // marks are per-pass, not sticky
           runRule('R4', containReels);
           runRule('R7', hideSuggested);
           runRule('R8', capFeed);
@@ -654,6 +669,7 @@ enum BlockingScript {
 
       function start() {
         runRule('mono', mono);
+        runRule('reset', resetMarks);
         runRule('R4', containReels);
         runRule('R7', hideSuggested);
         runRule('R8', capFeed);

@@ -3,6 +3,36 @@
 Build number is shown in the launch banner, so a build on the phone can be
 identified without plugging it into Xcode.
 
+## v1.14 — 2026-12-10 — marks no longer outlive the post they were about
+
+**Fixed**
+- **The feed stopped after a few posts and repeated them.** Instagram
+  virtualises the feed — ~9 `<article>` elements recycled for different posts
+  as you scroll — so a `data-plainfeed-hidden` or `-collapsed` mark followed
+  the **element**, not the post. A card hidden once stayed hidden when it was
+  reused to show something else, and the visible feed collapsed to whatever
+  had not yet been poisoned.
+
+  Scrolling fast appeared to bypass it because it outran the 150ms settle
+  before many elements were marked.
+
+  Every pass now clears our marks and decides again from what is on screen.
+  It runs inside one synchronous settle, so nothing paints between clearing
+  and re-marking, and Instagram's own observers — which fire on a later frame
+  — never see the cleared state.
+- **Comments sometimes not showing.** Same cause wherever Instagram renders
+  them into a recycled element. A post opened at `/p/<shortcode>/` was already
+  safe, and there is now a test holding that: comment rows carry "Reply" and
+  "View replies (10)", which are text buttons with no icon — R7's signature.
+- R8 no longer sweeps Instagram's trailing spacers. Those are recycled too, so
+  marking them poisoned them the same way. Their reserved height simply
+  becomes part of the blank ending, which is what it looked like regardless.
+
+**Tests**
+- Two behaviours added, both written to fail first: a recycled card must be
+  re-evaluated rather than left hidden, and a post opened to read comments
+  must stay visible.
+
 ## v1.13 — 2026-11-12 — behaviour tests, and a bug they caught
 
 **Fixed**
@@ -281,6 +311,36 @@ identified without plugging it into Xcode.
 - Anonymised real account handles and reel shortcodes in tracked docs. The
   selector analysis was quoting 8 accounts from the home feed, which revealed
   who the user follows; placeholders carry the same analytical value.
+
+## v1.14 — 2026-12-10 — marks no longer outlive the post they were about
+
+**Fixed**
+- **The feed stopped after a few posts and repeated them.** Instagram
+  virtualises the feed — ~9 `<article>` elements recycled for different posts
+  as you scroll — so a `data-plainfeed-hidden` or `-collapsed` mark followed
+  the **element**, not the post. A card hidden once stayed hidden when it was
+  reused to show something else, and the visible feed collapsed to whatever
+  had not yet been poisoned.
+
+  Scrolling fast appeared to bypass it because it outran the 150ms settle
+  before many elements were marked.
+
+  Every pass now clears our marks and decides again from what is on screen.
+  It runs inside one synchronous settle, so nothing paints between clearing
+  and re-marking, and Instagram's own observers — which fire on a later frame
+  — never see the cleared state.
+- **Comments sometimes not showing.** Same cause wherever Instagram renders
+  them into a recycled element. A post opened at `/p/<shortcode>/` was already
+  safe, and there is now a test holding that: comment rows carry "Reply" and
+  "View replies (10)", which are text buttons with no icon — R7's signature.
+- R8 no longer sweeps Instagram's trailing spacers. Those are recycled too, so
+  marking them poisoned them the same way. Their reserved height simply
+  becomes part of the blank ending, which is what it looked like regardless.
+
+**Tests**
+- Two behaviours added, both written to fail first: a recycled card must be
+  re-evaluated rather than left hidden, and a post opened to read comments
+  must stay visible.
 
 ## v1.13 — 2026-11-12 — behaviour tests, and a bug they caught
 
